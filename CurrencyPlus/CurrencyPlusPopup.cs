@@ -205,7 +205,8 @@ public sealed class CurrencyPlusPopup : WidgetPopup
 
         CurrencyBar.Clear();
 
-        foreach (var s in states) {
+        for (int i = 0; i < states.Count; i++) {
+            var    s      = states[i];
             uint   id     = s.ItemId;
             bool   pinned = id == _widget.BarCurrencyId;
             string amount = s.Cap > 0 ? $"{s.Name} : {s.Count:N0} / {s.Cap:N0}" : $"{s.Name} : {s.Count:N0}";
@@ -222,8 +223,14 @@ public sealed class CurrencyPlusPopup : WidgetPopup
                 ],
             };
 
+            // En mode « Gérer », des flèches déplacent la monnaie dans la liste.
+            if (_managing) {
+                if (i > 0) chip.PrependChild(Arrow(FontAwesomeIcon.ChevronLeft, () => _widget.MoveTracked(id, -1)));
+                if (i < states.Count - 1) chip.AppendChild(Arrow(FontAwesomeIcon.ChevronRight, () => _widget.MoveTracked(id, 1)));
+            }
+
             chip.ToggleClass("selected", !_managing && id == _selected);
-            chip.OnClick      += _ => Select(id);
+            chip.OnClick      += _ => { if (!_managing) Select(id); };
             chip.OnRightClick += _ => _widget.SetBarCurrency(pinned ? 0 : id);
             CurrencyBar.AppendChild(chip);
         }
@@ -239,6 +246,20 @@ public sealed class CurrencyPlusPopup : WidgetPopup
             Invalidate();
         };
         CurrencyBar.AppendChild(manage);
+    }
+
+    private Node Arrow(FontAwesomeIcon icon, System.Action move)
+    {
+        var node = new Node {
+            ClassList = ["cp-arrow"],
+            NodeValue = icon.ToIconString(),
+            Tooltip   = Strings.T("Manage.Move"),
+        };
+        node.OnClick += _ => {
+            move();
+            _currencySignature = string.Empty;
+        };
+        return node;
     }
 
     // -------------------------------------------------- Sélecteur de monnaies
@@ -268,7 +289,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         }
 
         foreach (var group in catalog.GroupBy(c => c.Group)) {
-            List.AppendChild(new() { ClassList = ["cp-group"], NodeValue = Strings.T($"Group.{group.Key}") });
+            List.AppendChild(new() { ClassList = ["cp-group"], NodeValue = group.Key });
 
             var grid = new Node { ClassList = ["cp-grid"] };
             foreach (var c in group) {
@@ -596,6 +617,17 @@ public sealed class CurrencyPlusPopup : WidgetPopup
             OutlineColor = new("Widget.PopupMenuTextOutline"),
             OutlineSize  = 1,
         }),
+        new(".cp-arrow", new() {
+            Font         = 2,
+            FontSize     = 10,
+            Size         = new(14, 20),
+            TextAlign    = Anchor.MiddleCenter,
+            Anchor       = Anchor.MiddleLeft,
+            Color        = new("Widget.PopupMenuTextMuted"),
+            OutlineColor = new("Widget.PopupMenuTextOutline"),
+            OutlineSize  = 1,
+        }),
+        new(".cp-arrow:hover", new() { Color = new("Widget.PopupMenuText") }),
         new(".cp-chip-icon", new() { Size = new(20, 20), Anchor = Anchor.MiddleLeft }),
         new(".cp-chip-text", CellText(0, Anchor.MiddleLeft)),
 

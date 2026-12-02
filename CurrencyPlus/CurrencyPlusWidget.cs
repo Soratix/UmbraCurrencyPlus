@@ -104,6 +104,19 @@ public sealed class CurrencyPlusWidget(
         _nextRead = DateTime.MinValue;
     }
 
+    /// <summary>Déplace une monnaie suivie d'un cran (-1 : vers la gauche, +1 : vers la droite).</summary>
+    public void MoveTracked(uint itemId, int delta)
+    {
+        var ids = TrackedIds();
+        int from = ids.IndexOf(itemId);
+        int to   = from + delta;
+        if (from < 0 || to < 0 || to >= ids.Count) return;
+
+        (ids[from], ids[to]) = (ids[to], ids[from]);
+        SetConfigValue("TrackedIds", string.Join(",", ids));
+        _nextRead = DateTime.MinValue;
+    }
+
     /// <summary>Monnaie affichée dans la barre, 0 si aucune.</summary>
     public uint BarCurrencyId => uint.TryParse(GetConfigValue<string>("BarCurrencyId"), out uint id) ? id : 0;
 

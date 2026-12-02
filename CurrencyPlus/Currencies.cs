@@ -4,11 +4,8 @@ using Lumina.Excel.Sheets;
 
 namespace Umbra.CurrencyPlus;
 
-/// <summary>Groupes du sélecteur de monnaies (identifiants internes, jamais traduits).</summary>
-public enum CurrencyGroup { Tomestones, GrandCompany, Battle, CraftingGathering, Tribes, Other }
-
-/// <summary>Une monnaie proposée dans le sélecteur.</summary>
-public sealed record CatalogEntry(uint ItemId, string Name, uint IconId, CurrencyGroup Group);
+/// <summary>Une monnaie proposée dans le sélecteur, avec le titre (déjà traduit) de son groupe.</summary>
+public sealed record CatalogEntry(uint ItemId, string Name, uint IconId, string Group);
 
 /// <summary>État courant d'une monnaie, lu dans le jeu.</summary>
 public sealed record CurrencyState(uint ItemId, string Name, uint IconId, int Count, int Cap)
@@ -27,12 +24,23 @@ public static class Currencies
 
     public static bool IsGrandCompanySeal(uint itemId) => itemId is 20 or 21 or 22;
 
-    private static readonly HashSet<uint> BattleIds = [
-        25, 27, 10307, 26533, 26807, 36656, // marques de loup, insignes, gemmes bicolores, cristaux-trophées
+    public const uint Ventures = 21072;
+    public const uint Mgp      = 29;
+
+    /// <summary>
+    /// Groupes fixes, dans l'ordre de la fenêtre « Devises » du jeu (onglets Commun, Combats, Autres).
+    /// Clé de traduction du titre → monnaies dans l'ordre du jeu. Les tribus et les mémoquartz sont lus dans les données.
+    /// </summary>
+    private static readonly (string Key, uint[] Ids)[] BattleGroups = [
+        ("Group.PvP", [25, 36656]),            // marques de loup, cristaux-trophées
+        ("Group.Hunts", [27, 10307, 26533]),   // insignes allié, Centurio, de chasse
+        ("Group.Fate", [26807]),               // gemmes bicolores
     ];
 
-    private static readonly HashSet<uint> CraftingGatheringIds = [
-        33913, 33914, 41784, 41785, 28063, // assignats, assignats d'Azurée
+    private static readonly (string Key, uint[] Ids)[] OtherGroups = [
+        ("Group.CrafterScrips", [33913, 41784]),   // assignats mauves, orange
+        ("Group.GathererScrips", [33914, 41785]),
+        ("Group.Skybuilders", [28063]),
     ];
 
     /// <summary>Valeur de config par défaut : poétique, mémoquartz limité, sceaux, gemmes bicolores.</summary>
@@ -53,74 +61,78 @@ public static class Currencies
         .FirstOrDefault(r => r.Tomestones.RowId == 3).Item.RowId;
 
     /// <summary>
-    /// Toutes les monnaies de la fenêtre « Devises » du jeu : celles que CurrencyManager connaît
-    /// (ses trois listes), plus les gils (affichables dans la barre, sans boutique), les sceaux de sa Grande Compagnie, les monnaies des
-    /// tribus alliées (BeastTribe.CurrencyItem), les mémoquartz de la saison, les PGS, et les
-    /// monnaies déjà suivies (pour pouvoir toujours les retirer). À appeler sur le thread du jeu.
+    /// Toutes les monnaies de la fenêtre « Devises » du jeu, rangées comme elle : Commun (gils, sceaux de sa
+    /// Grande Compagnie, jetons de tâche, PGS), mémoquartz de la saison, récompenses JcJ, insignes, ALÉA,
+    /// assignats, tribus alliées par extension, puis les autres monnaies connues de CurrencyManager.
+    /// Les monnaies déjà suivies sont toujours listées, pour pouvoir les retirer. À appeler sur le thread du jeu.
     /// </summary>
     public static unsafe List<CatalogEntry> Catalog(IEnumerable<uint> tracked)
     {
         var data  = Framework.Service<IDataManager>();
         var items = data.GetExcelSheet<Item>();
 
-        HashSet<uint> tomestones = data.GetExcelSheet<TomestonesItem>().Select(r => r.Item.RowId).Where(id => id != 0).ToHashSet();
-        HashSet<uint> tribes     = data.GetExcelSheet<BeastTribe>().Select(r => r.CurrencyItem.RowId).Where(id => id != 0).ToHashSet();
+        HashSet<uint> trackedIds = tracked.ToHashSet();
+        HashSet<uint> seen       = [0];
+        List<CatalogEntry> result = [];
 
-        // Comme la fenêtre du jeu : seulement les sceaux de la Grande Compagnie du personnage.
-        HashSet<uint> ids = [Gil, 29, ..tribes];
+        void Add(uint id, string group, List<CatalogEntry>? into = null)
+        {
+            if (!seen.Add(id)) return;
+            var item = items.GetRowOrDefault(id);
+            if (item == null) return;
+            string name = item.Value.Name.ExtractText();
+            if (string.IsNullOrWhiteSpace(name)) return;
+            (into ?? result).Add(new(id, name, item.Value.Icon, group));
+        }
+
+        void AddGroups((string Key, uint[] Ids)[] groups)
+        {
+            foreach (var (key, ids) in groups) {
+                foreach (uint id in ids) Add(id, Strings.T(key));
+            }
+        }
+
+        // Commun : comme le jeu, seulement les sceaux de la Grande Compagnie du personnage.
         uint seal = GrandCompanySeal(Framework.Service<IPlayer>().GrandCompanyId);
-        if (seal != 0) ids.Add(seal);
+        string common = Strings.T("Group.Common");
+        foreach (uint id in new[] { Gil, seal, Ventures, Mgp }) Add(id, common);
 
+        // Mémoquartz de la saison : poétique (1), non limité (2), limité (3). Les anciens n'ont plus
+        // de boutique : écartés, sauf s'ils sont suivis.
+        var tomes = data.GetExcelSheet<TomestonesItem>().Where(r => r.Item.RowId != 0).ToList();
+        string tomeGroup = Strings.T("Group.Tomestones");
+        foreach (var r in tomes.Where(r => r.Tomestones.RowId is 1 or 2 or 3).OrderBy(r => r.Tomestones.RowId)) Add(r.Item.RowId, tomeGroup);
+        foreach (var r in tomes.Where(r => trackedIds.Contains(r.Item.RowId))) Add(r.Item.RowId, tomeGroup);
+        foreach (var r in tomes) seen.Add(r.Item.RowId);
+
+        AddGroups(BattleGroups);
+        AddGroups(OtherGroups);
+
+        // Tribus alliées : par extension, dans l'ordre de la feuille (celui du jeu).
+        foreach (var tribe in data.GetExcelSheet<BeastTribe>().Where(t => t.CurrencyItem.RowId != 0).OrderBy(t => t.Expansion.RowId).ThenBy(t => t.RowId)) {
+            string expansion = tribe.Expansion.ValueNullable?.Name.ExtractText() ?? "";
+            Add(tribe.CurrencyItem.RowId, Strings.T("Group.Tribes", expansion));
+        }
+
+        // Autres : le reste de ce que connaît CurrencyManager, plus les monnaies suivies.
+        HashSet<uint> others = [..trackedIds];
         var cm = CurrencyManager.Instance();
         if (cm != null) {
-            foreach (uint id in cm->ItemBucket.Keys) ids.Add(id);
-            foreach (uint id in cm->ContentItemBucket.Keys) ids.Add(id);
-            foreach (var special in cm->SpecialItemBucket.Values) ids.Add(cm->GetItemIdBySpecialId(special.SpecialId));
+            foreach (uint id in cm->ItemBucket.Keys) others.Add(id);
+            foreach (uint id in cm->ContentItemBucket.Keys) others.Add(id);
+            foreach (var special in cm->SpecialItemBucket.Values) others.Add(cm->GetItemIdBySpecialId(special.SpecialId));
         }
 
-        // Mémoquartz de la saison : poétique (1), non limité (2), limité (3). Ils ne figurent pas
-        // toujours dans les listes de CurrencyManager, on les ajoute donc explicitement.
-        // Les anciens mémoquartz n'ont plus de boutique : ils sont écartés.
-        HashSet<uint> currentTomes = data.GetExcelSheet<TomestonesItem>()
-            .Where(r => r.Tomestones.RowId is 1 or 2 or 3)
-            .Select(r => r.Item.RowId)
-            .ToHashSet();
-        ids.UnionWith(currentTomes);
-
-        HashSet<uint> trackedIds = tracked.ToHashSet();
-        ids.UnionWith(trackedIds);
-
-        List<CatalogEntry> result = [];
-        foreach (uint id in ids) {
-            if (id == 0) continue;
-            if (!trackedIds.Contains(id)) {
-                if (IsGrandCompanySeal(id) && id != seal) continue;
-                if (tomestones.Contains(id) && !currentTomes.Contains(id)) continue;
-            }
-
-            var item = items.GetRowOrDefault(id);
-            if (item == null) continue;
-
-            string name = item.Value.Name.ExtractText();
-            if (string.IsNullOrWhiteSpace(name)) continue;
-
-            var group = true switch {
-                _ when tomestones.Contains(id)           => CurrencyGroup.Tomestones,
-                _ when IsGrandCompanySeal(id)            => CurrencyGroup.GrandCompany,
-                _ when tribes.Contains(id)               => CurrencyGroup.Tribes,
-                _ when BattleIds.Contains(id)            => CurrencyGroup.Battle,
-                _ when CraftingGatheringIds.Contains(id) => CurrencyGroup.CraftingGathering,
-                _                                        => CurrencyGroup.Other,
-            };
-
-            result.Add(new(id, name, item.Value.Icon, group));
+        string otherGroup = Strings.T("Group.Other");
+        var    rest       = new List<CatalogEntry>();
+        foreach (uint id in others) {
+            if (seen.Contains(id)) continue;
+            if (IsGrandCompanySeal(id) && !trackedIds.Contains(id)) continue; // sceaux d'une autre Grande Compagnie
+            Add(id, otherGroup, rest);
         }
 
-        return result
-            .OrderBy(e => e.Group)
-            .ThenBy(e => e.ItemId != Gil) // les gils en tête de « Autres »
-            .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        result.AddRange(rest.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase));
+        return result;
     }
 
     /// <summary>Lit la quantité et le plafond d'une monnaie. À appeler sur le thread du jeu.</summary>
