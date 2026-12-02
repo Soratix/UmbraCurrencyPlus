@@ -199,29 +199,32 @@ public sealed class CurrencyPlusPopup : WidgetPopup
 
     private void UpdateCurrencyBar(IReadOnlyList<CurrencyState> states)
     {
-        string signature = string.Join(",", states.Select(s => $"{s.ItemId}:{s.Count}")) + $"|{_selected}|{_managing}";
+        string signature = string.Join(",", states.Select(s => $"{s.ItemId}:{s.Count}")) + $"|{_selected}|{_managing}|{_widget.BarCurrencyId}";
         if (signature == _currencySignature) return;
         _currencySignature = signature;
 
         CurrencyBar.Clear();
 
         foreach (var s in states) {
-            uint id = s.ItemId;
+            uint   id     = s.ItemId;
+            bool   pinned = id == _widget.BarCurrencyId;
+            string amount = s.Cap > 0 ? $"{s.Name} : {s.Count:N0} / {s.Cap:N0}" : $"{s.Name} : {s.Count:N0}";
             var chip = new Node {
                 ClassList  = ["cp-chip"],
-                Tooltip    = s.Cap > 0 ? $"{s.Name} : {s.Count:N0} / {s.Cap:N0}" : $"{s.Name} : {s.Count:N0}",
+                Tooltip    = $"{amount}\n{Strings.T(pinned ? "Chip.Unpin" : "Chip.Pin")}",
                 ChildNodes = [
                     new() { ClassList = ["cp-chip-icon"], Style = new() { IconId = s.IconId } },
                     new() {
                         ClassList = ["cp-chip-text"],
-                        NodeValue = $"{s.Count:N0}",
+                        NodeValue = pinned ? $"★ {s.Count:N0}" : $"{s.Count:N0}",
                         Style     = new() { Color = _widget.IsAlert(s) ? _widget.AlertColor : null },
                     },
                 ],
             };
 
             chip.ToggleClass("selected", !_managing && id == _selected);
-            chip.OnClick += _ => Select(id);
+            chip.OnClick      += _ => Select(id);
+            chip.OnRightClick += _ => _widget.SetBarCurrency(pinned ? 0 : id);
             CurrencyBar.AppendChild(chip);
         }
 

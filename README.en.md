@@ -6,7 +6,7 @@ A plugin for [Umbra](https://github.com/una-xiv/umbra) (FINAL FANTASY XIV, via D
 
 ## Features
 
-- **In the toolbar:** a single icon (customizable). It turns to the alert color when a tracked currency goes above a threshold of its cap (90% by default). The tooltip lists your tracked currencies with their amount and cap.
+- **In the toolbar:** a single icon (customizable), or the icon and amount of a currency of your choice: right-click a currency at the top of the popup to show it in the toolbar (★), and right-click it again to go back to the plain icon. The icon turns to the alert color when a tracked currency goes above a threshold of its cap (90% by default). The tooltip lists your tracked currencies with their amount and cap.
 - **Click the icon:** your tracked currencies at the top of the popup. Click one to see what to spend it on, in two tabs. A tab only shows up when it has something in it.
   - **Profit:** items you can resell on the market board, with their cost, sale price (median of the last 7 days of sales), number of sales over 7 days, gil per point and a score (gil per point × sales over 7 days). Items are sorted by score by default, so an expensive item nobody buys does not come first. Click a column header to sort by that column. The visible columns are set in the widget settings.
   - **Collection:** unlockable items (mounts, minions, orchestrion rolls, emotes, hairstyles, Triple Triad cards, barding…) that you have neither unlocked nor already got in your inventory or chocobo saddlebags, with their type, cost and whether you have enough currency.

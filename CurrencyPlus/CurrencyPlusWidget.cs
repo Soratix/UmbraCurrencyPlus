@@ -28,6 +28,7 @@ public sealed class CurrencyPlusWidget(
 
     protected override StandardWidgetFeatures Features =>
         StandardWidgetFeatures.Icon |
+        StandardWidgetFeatures.Text |
         StandardWidgetFeatures.CustomizableIcon;
 
     protected override string          DefaultIconType        => IconTypeFontAwesome;
@@ -55,6 +56,11 @@ public sealed class CurrencyPlusWidget(
 
             // Liste des monnaies suivies, modifiée depuis la popup (bouton « Gérer »), où elles s'affichent avec leur icône.
             new StringWidgetConfigVariable("TrackedIds", Strings.T("Cfg.TrackedIds"), Strings.T("Cfg.TrackedIds.Desc"), Currencies.DefaultTracked, 1024) {
+                Category = cat,
+                IsHidden = true,
+            },
+            // Monnaie affichée dans la barre (icône + montant), choisie par clic droit dans la popup. Vide : icône seule.
+            new StringWidgetConfigVariable("BarCurrencyId", Strings.T("Cfg.BarCurrency"), null, "", 16) {
                 Category = cat,
                 IsHidden = true,
             },
@@ -92,8 +98,19 @@ public sealed class CurrencyPlusWidget(
     {
         var ids = TrackedIds();
         if (!ids.Remove(itemId)) ids.Add(itemId);
+        else if (itemId == BarCurrencyId) SetBarCurrency(0);
 
         SetConfigValue("TrackedIds", string.Join(",", ids));
+        _nextRead = DateTime.MinValue;
+    }
+
+    /// <summary>Monnaie affichée dans la barre, 0 si aucune.</summary>
+    public uint BarCurrencyId => uint.TryParse(GetConfigValue<string>("BarCurrencyId"), out uint id) ? id : 0;
+
+    /// <summary>Choisit la monnaie affichée dans la barre (0 : icône seule).</summary>
+    public void SetBarCurrency(uint itemId)
+    {
+        SetConfigValue("BarCurrencyId", itemId == 0 ? "" : itemId.ToString());
         _nextRead = DateTime.MinValue;
     }
 
@@ -110,8 +127,8 @@ public sealed class CurrencyPlusWidget(
 
     protected override void OnDraw()
     {
-        // Umbra réapplique la couleur d'icône du réglage à chaque image, juste avant OnDraw.
-        if (_alert) SetIconColor(AlertColor);
+        // Umbra réapplique l'icône et les couleurs du réglage à chaque image, juste avant OnDraw.
+        ApplyBarCurrency();
 
         if (DateTime.UtcNow < _nextRead) return;
         _nextRead = DateTime.UtcNow.AddMilliseconds(500);
@@ -143,10 +160,35 @@ public sealed class CurrencyPlusWidget(
 
     public Color AlertColor => new(GetConfigValue<uint>("AlertColor"));
 
+    private CurrencyState? _barState;
+
+    /// <summary>
+    /// Monnaie choisie : son icône du jeu et son montant, en couleur d'alerte si elle approche du plafond.
+    /// Sinon (ou si une autre monnaie suivie est en alerte) : l'icône prend la couleur d'alerte.
+    /// </summary>
+    private void ApplyBarCurrency()
+    {
+        if (_barState != null) {
+            SetGameIconId(_barState.IconId);
+            SetText($"{_barState.Count:N0}");
+            if (IsAlert(_barState)) SetTextColor(AlertColor, null);
+            if (_states.Any(s => s.ItemId != _barState.ItemId && IsAlert(s))) SetIconColor(AlertColor);
+        } else {
+            SetText("");
+            if (_alert) SetIconColor(AlertColor);
+        }
+    }
+
     private void UpdateToolbar()
     {
         _alert = _states.Any(IsAlert);
-        if (_alert) SetIconColor(AlertColor);
+
+        uint barId = BarCurrencyId;
+        _barState = barId == 0 || !Framework.Service<IClientState>().IsLoggedIn
+            ? null
+            : _states.FirstOrDefault(s => s.ItemId == barId) ?? Currencies.Read(barId);
+
+        ApplyBarCurrency();
 
         List<string> lines = [Strings.T("WidgetName")];
 

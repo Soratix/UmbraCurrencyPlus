@@ -6,7 +6,7 @@ Plugin pour [Umbra](https://github.com/una-xiv/umbra) (FINAL FANTASY XIV, via Da
 
 ## Fonctionnalités
 
-- **Dans la barre :** une simple icône (personnalisable). Elle prend la couleur d'alerte quand une monnaie suivie dépasse un seuil de son plafond (90 % par défaut). L'infobulle liste les monnaies suivies, avec quantité et plafond.
+- **Dans la barre :** une simple icône (personnalisable), ou l'icône et le montant d'une monnaie de votre choix : faites un clic droit sur une monnaie en haut de la fenêtre pour l'afficher dans la barre (★), et refaites-le pour revenir à l'icône seule. L'icône prend la couleur d'alerte quand une monnaie suivie dépasse un seuil de son plafond (90 % par défaut). L'infobulle liste les monnaies suivies, avec quantité et plafond.
 - **Clic sur l'icône :** vos monnaies suivies en haut de la fenêtre. Cliquez sur l'une d'elles pour voir quoi en faire, dans deux onglets. Un onglet n'apparaît que s'il y a quelque chose dedans.
   - **Rentable :** les objets revendables au tableau des ventes, avec leur coût, leur prix de vente (médiane des ventes des 7 derniers jours), le nombre de ventes sur 7 jours, les gils par point et un score (gils par point × ventes sur 7 jours). Le tri par défaut se fait sur le score : un objet cher que personne n'achète ne passe pas devant. Cliquez sur un en-tête pour trier sur une autre colonne. Les colonnes affichées se choisissent dans les réglages du widget.
   - **Collection :** les objets à débloquer (montures, mascottes, orchestrions, emotes, coiffures, cartes de Triple Triad, bardes…) que vous n'avez ni débloqués, ni déjà dans votre inventaire ou vos sacoches de chocobo, avec leur type, leur coût et si vous avez assez de monnaie.

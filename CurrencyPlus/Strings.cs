@@ -57,6 +57,9 @@ internal static class Strings
         ["TooltipHint"]         = ("Clic : vos monnaies et quoi en faire", "Click: your currencies and what to spend them on"),
 
         // Sélecteur
+        ["Chip.Pin"]            = ("Clic droit : afficher dans la barre", "Right-click: show in the toolbar"),
+        ["Chip.Unpin"]          = ("Clic droit : ne plus afficher dans la barre", "Right-click: stop showing in the toolbar"),
+        ["Cfg.BarCurrency"]     = ("Monnaie affichée dans la barre", "Currency shown in the toolbar"),
         ["Manage"]              = ("⚙ Gérer", "⚙ Manage"),
         ["Manage.Done"]         = ("✓ Terminé", "✓ Done"),
         ["Manage.Tooltip"]      = ("Choisir les monnaies suivies", "Pick the tracked currencies"),
