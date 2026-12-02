@@ -29,7 +29,9 @@ public sealed class CurrencyPlusPopup : WidgetPopup
     protected override Node Node { get; }
 
     private Node CurrencyBar => Node.QuerySelector(".cp-currencies")!;
-    private Node ChipList    => Node.QuerySelector(".cp-chips")!;
+    private Node ChipRows    => Node.QuerySelector(".cp-rows")!;
+
+    private const int ManageWidth = 90;
     private Node Tabs        => Node.QuerySelector(".cp-tabs")!;
     private Node TabProfit   => Node.QuerySelector(".cp-tab.profit")!;
     private Node TabCollect  => Node.QuerySelector(".cp-tab.collection")!;
@@ -65,8 +67,8 @@ public sealed class CurrencyPlusPopup : WidgetPopup
                 new() {
                     ClassList  = ["cp-currencies"],
                     ChildNodes = [
-                        // Monnaies suivies, réordonnables par glisser-déposer.
-                        new() { ClassList = ["cp-chips"], Sortable = true },
+                        // Monnaies suivies, sur autant de lignes que nécessaire, réordonnables par glisser-déposer.
+                        new() { ClassList = ["cp-rows"] },
                         new() { ClassList = ["cp-chip", "manage"] },
                     ],
                 },
@@ -84,8 +86,6 @@ public sealed class CurrencyPlusPopup : WidgetPopup
                 new() { ClassList = ["cp-footer"] },
             ],
         };
-
-        ChipList.OnSorted += OnChipsSorted;
 
         var manage = Node.QuerySelector(".cp-chip.manage")!;
         manage.Tooltip  =  Strings.T("Manage.Tooltip");
@@ -221,7 +221,12 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         if (Node.DraggedNode != null) return; // ne pas reconstruire pendant un glisser-déposer
         _currencySignature = signature;
 
-        ChipList.Clear();
+        ChipRows.Clear();
+
+        // Pas de retour à la ligne automatique dans Una.Drawing : on répartit les puces sur des lignes
+        // d'après une largeur estimée. Les lignes partagent un groupe, on peut glisser de l'une à l'autre.
+        Node  row      = NewChipRow();
+        float rowWidth = 0;
 
         foreach (var s in states) {
             uint   id     = s.ItemId;
@@ -244,7 +249,14 @@ public sealed class CurrencyPlusPopup : WidgetPopup
             chip.ToggleClass("selected", !_managing && id == _selected);
             chip.OnClick      += _ => Select(id);
             chip.OnRightClick += _ => _widget.SetBarCurrency(pinned ? 0 : id);
-            ChipList.AppendChild(chip);
+            float width = 46 + 7.5f * ($"{s.Count:N0}".Length + (pinned ? 2 : 0));
+            if (rowWidth > 0 && rowWidth + width > ListWidth - ManageWidth - 8) {
+                row      = NewChipRow();
+                rowWidth = 0;
+            }
+
+            row.AppendChild(chip);
+            rowWidth += width;
         }
 
         var manage = Node.QuerySelector(".cp-chip.manage")!;
@@ -252,12 +264,22 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         manage.ToggleClass("selected", _managing);
     }
 
-    /// <summary>Après un glisser-déposer : l'ordre des puces devient l'ordre des monnaies suivies.</summary>
-    private void OnChipsSorted(Node list)
+    private Node NewChipRow()
+    {
+        var row = new Node { ClassList = ["cp-chips"], Sortable = true, SortableGroupId = "cp-chips" };
+        row.OnSorted += _ => OnChipsSorted();
+        ChipRows.AppendChild(row);
+        return row;
+    }
+
+    /// <summary>Après un glisser-déposer : l'ordre des puces, ligne par ligne, devient l'ordre des monnaies suivies.</summary>
+    private void OnChipsSorted()
     {
         List<uint> order = [];
-        foreach (var chip in list.ChildNodes.ToArray()) {
-            if (chip.Id is { } nodeId && nodeId.StartsWith("cp-cur-") && uint.TryParse(nodeId[7..], out uint id)) order.Add(id);
+        foreach (var row in ChipRows.ChildNodes.ToArray()) {
+            foreach (var chip in row.ChildNodes.ToArray()) {
+                if (chip.Id is { } nodeId && nodeId.StartsWith("cp-cur-") && uint.TryParse(nodeId[7..], out uint id)) order.Add(id);
+            }
         }
 
         _widget.SetTrackedOrder(order);
@@ -600,6 +622,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         new("#cp-popup", new() { Flow = Flow.Vertical, Padding = new(8), Gap = 6 }),
 
         new(".cp-currencies", new() { Flow = Flow.Horizontal, Gap = 4, Size = new(ListWidth, 0) }),
+        new(".cp-rows", new() { Flow = Flow.Vertical, Gap = 4, Size = new(ListWidth - ManageWidth - 4, 0) }),
         new(".cp-chips", new() { Flow = Flow.Horizontal, Gap = 4 }),
         new(".cp-chip", new() {
             Flow         = Flow.Horizontal,
@@ -614,7 +637,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         new(".cp-chip.manage", new() {
             FontSize     = 12,
             TextAlign    = Anchor.MiddleCenter,
-            Size         = new(0, 26),
+            Size         = new(ManageWidth, 26),
             Padding      = new(0, 10),
             Color        = new("Widget.PopupMenuText"),
             OutlineColor = new("Widget.PopupMenuTextOutline"),
