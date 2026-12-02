@@ -40,7 +40,7 @@ dotnet build -c Release CurrencyPlus\CurrencyPlus.csproj
 
 ## Known limitations
 
-- **Currencies not covered:** gil (regular shops), Free Company credits and Orbitingway lottery credits (random items).
+- **Currencies not covered:** gil shops (gil can still be tracked and shown in the toolbar), Free Company credits and Orbitingway lottery credits (random items).
 - **Shops:** items are read from every shop in the game (SpecialShop, Grand Company shops). Seasonal event shops are excluded, but an item may show up even if its shop is not unlocked for you yet (Grand Company rank, allied society reputation, quest…).
 - **Vendor locations:** they come from the game data. They are known for nearly every item of the common currencies, but not for a few old shops: in that case only the item link is printed.
 - **Items you already own:** your inventory and chocobo saddlebags are checked, not your retainers.

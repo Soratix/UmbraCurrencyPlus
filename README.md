@@ -40,7 +40,7 @@ dotnet build -c Release CurrencyPlus\CurrencyPlus.csproj
 
 ## Limites connues
 
-- **Monnaies non couvertes :** les gils (boutiques classiques), les crédits de compagnie libre et les crédits de loterie d'Orbitingway (objets aléatoires).
+- **Monnaies non couvertes :** les boutiques à gils (les gils peuvent tout de même être suivis et affichés dans la barre), les crédits de compagnie libre et les crédits de loterie d'Orbitingway (objets aléatoires).
 - **Boutiques :** la liste est lue dans toutes les boutiques du jeu (SpecialShop, boutiques de Grande Compagnie). Les boutiques d'événements saisonniers sont exclues, mais un objet peut apparaître même si sa boutique n'est pas encore débloquée pour vous (rang de Grande Compagnie, réputation de tribu, quête…).
 - **Emplacement des vendeurs :** il vient des données du jeu. Il est connu pour la quasi-totalité des objets des monnaies courantes, mais pas pour quelques anciennes boutiques : dans ce cas, seul le lien de l'objet s'affiche.
 - **Objets déjà possédés :** l'inventaire et les sacoches de chocobo sont vérifiés, pas les servants.

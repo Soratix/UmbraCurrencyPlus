@@ -18,6 +18,7 @@ public sealed record CurrencyState(uint ItemId, string Name, uint IconId, int Co
 
 public static class Currencies
 {
+    public const uint Gil              = 1;
     public const uint Poetics          = 28;
     public const uint BiColorGemstones = 26807;
 
@@ -53,7 +54,7 @@ public static class Currencies
 
     /// <summary>
     /// Toutes les monnaies de la fenêtre « Devises » du jeu : celles que CurrencyManager connaît
-    /// (ses trois listes), plus les sceaux de toutes les Grandes Compagnies, les monnaies des
+    /// (ses trois listes), plus les gils (affichables dans la barre, sans boutique), les sceaux de sa Grande Compagnie, les monnaies des
     /// tribus alliées (BeastTribe.CurrencyItem), les mémoquartz de la saison, les PGS, et les
     /// monnaies déjà suivies (pour pouvoir toujours les retirer). À appeler sur le thread du jeu.
     /// </summary>
@@ -66,7 +67,7 @@ public static class Currencies
         HashSet<uint> tribes     = data.GetExcelSheet<BeastTribe>().Select(r => r.CurrencyItem.RowId).Where(id => id != 0).ToHashSet();
 
         // Comme la fenêtre du jeu : seulement les sceaux de la Grande Compagnie du personnage.
-        HashSet<uint> ids = [29, ..tribes];
+        HashSet<uint> ids = [Gil, 29, ..tribes];
         uint seal = GrandCompanySeal(Framework.Service<IPlayer>().GrandCompanyId);
         if (seal != 0) ids.Add(seal);
 
@@ -91,7 +92,7 @@ public static class Currencies
 
         List<CatalogEntry> result = [];
         foreach (uint id in ids) {
-            if (id <= 1) continue; // gils : aucune boutique couverte
+            if (id == 0) continue;
             if (!trackedIds.Contains(id)) {
                 if (IsGrandCompanySeal(id) && id != seal) continue;
                 if (tomestones.Contains(id) && !currentTomes.Contains(id)) continue;
@@ -117,6 +118,7 @@ public static class Currencies
 
         return result
             .OrderBy(e => e.Group)
+            .ThenBy(e => e.ItemId != Gil) // les gils en tête de « Autres »
             .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

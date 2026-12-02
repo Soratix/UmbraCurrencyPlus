@@ -184,7 +184,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         TabCollect.ToggleClass("active", _tab == Tab.Collection);
 
         if (!hasProfit && !hasCollection) {
-            ShowMessage(Strings.T(entries.Count == 0 ? "Empty.Shop" : missing == null ? "Error.Unlocks" : "Empty.All"));
+            ShowMessage(Strings.T(state.ItemId == Currencies.Gil ? "Empty.Gil" : entries.Count == 0 ? "Empty.Shop" : missing == null ? "Error.Unlocks" : "Empty.All"));
             return;
         }
 

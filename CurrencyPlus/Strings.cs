@@ -93,6 +93,7 @@ internal static class Strings
         ["Error.Catalog"]       = ("Impossible de lire la liste des monnaies.", "Could not read the currency list."),
         ["Error.NoMarket"]      = ("Monde inconnu : connectez-vous à un personnage.", "Unknown world: log in to a character."),
         ["Empty.Shop"]          = ("Aucune boutique connue pour cette monnaie.", "No known shop for this currency."),
+        ["Empty.Gil"]           = ("Les boutiques à gils ne sont pas couvertes : clic droit sur les gils pour les afficher dans la barre.", "Gil shops are not covered: right-click gil to show it in the toolbar."),
         ["Empty.All"]           = ("Rien à acheter avec cette monnaie : aucun objet revendable, et vous avez déjà tous les objets de collection.", "Nothing to buy with this currency: no resellable item, and you already have every collectible."),
         ["Footer.Prices"]       = ("{0} · médiane des ventes sur 7 jours · mis à jour il y a {1} min", "{0} · median of 7-day sales · updated {1} min ago"),
         ["Footer.Truncated"]    = ("{0} lignes sur {1}", "{0} of {1} rows"),
