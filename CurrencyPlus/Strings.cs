@@ -57,14 +57,14 @@ internal static class Strings
         ["TooltipHint"]         = ("Clic : vos monnaies et quoi en faire", "Click: your currencies and what to spend them on"),
 
         // Sélecteur
+        ["Chip.Drag"]           = ("Glisser : changer l'ordre", "Drag: change the order"),
         ["Chip.Pin"]            = ("Clic droit : afficher dans la barre", "Right-click: show in the toolbar"),
         ["Chip.Unpin"]          = ("Clic droit : ne plus afficher dans la barre", "Right-click: stop showing in the toolbar"),
         ["Cfg.BarCurrency"]     = ("Monnaie affichée dans la barre", "Currency shown in the toolbar"),
         ["Manage"]              = ("⚙ Gérer", "⚙ Manage"),
         ["Manage.Done"]         = ("✓ Terminé", "✓ Done"),
         ["Manage.Tooltip"]      = ("Choisir les monnaies suivies", "Pick the tracked currencies"),
-        ["Manage.Footer"]       = ("Cliquez sur une monnaie pour la suivre ou ne plus la suivre. Les flèches, en haut, changent l'ordre.", "Click a currency to track or untrack it. The arrows at the top change the order."),
-        ["Manage.Move"]         = ("Déplacer", "Move"),
+        ["Manage.Footer"]       = ("Cliquez sur une monnaie pour la suivre ou ne plus la suivre. Glissez les monnaies du haut pour changer leur ordre.", "Click a currency to track or untrack it. Drag the currencies at the top to change their order."),
         ["Group.Common"]            = ("Commun", "Common"),
         ["Group.Tomestones"]        = ("Mémoquartz allagois", "Allagan Tomestones"),
         ["Group.PvP"]               = ("Récompenses JcJ", "PvP Rewards"),

@@ -29,6 +29,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
     protected override Node Node { get; }
 
     private Node CurrencyBar => Node.QuerySelector(".cp-currencies")!;
+    private Node ChipList    => Node.QuerySelector(".cp-chips")!;
     private Node Tabs        => Node.QuerySelector(".cp-tabs")!;
     private Node TabProfit   => Node.QuerySelector(".cp-tab.profit")!;
     private Node TabCollect  => Node.QuerySelector(".cp-tab.collection")!;
@@ -61,7 +62,14 @@ public sealed class CurrencyPlusPopup : WidgetPopup
             Id         = "cp-popup",
             Stylesheet = PopupStylesheet,
             ChildNodes = [
-                new() { ClassList = ["cp-currencies"] },
+                new() {
+                    ClassList  = ["cp-currencies"],
+                    ChildNodes = [
+                        // Monnaies suivies, réordonnables par glisser-déposer.
+                        new() { ClassList = ["cp-chips"], Sortable = true },
+                        new() { ClassList = ["cp-chip", "manage"] },
+                    ],
+                },
                 new() {
                     ClassList  = ["cp-tabs"],
                     ChildNodes = [
@@ -75,6 +83,15 @@ public sealed class CurrencyPlusPopup : WidgetPopup
                 new() { ClassList = ["cp-status"] },
                 new() { ClassList = ["cp-footer"] },
             ],
+        };
+
+        ChipList.OnSorted += OnChipsSorted;
+
+        var manage = Node.QuerySelector(".cp-chip.manage")!;
+        manage.Tooltip  =  Strings.T("Manage.Tooltip");
+        manage.OnClick  += _ => {
+            _managing = !_managing;
+            Invalidate();
         };
 
         TabProfit.OnClick  += _ => SetTab(Tab.Profit);
@@ -201,18 +218,19 @@ public sealed class CurrencyPlusPopup : WidgetPopup
     {
         string signature = string.Join(",", states.Select(s => $"{s.ItemId}:{s.Count}")) + $"|{_selected}|{_managing}|{_widget.BarCurrencyId}";
         if (signature == _currencySignature) return;
+        if (Node.DraggedNode != null) return; // ne pas reconstruire pendant un glisser-déposer
         _currencySignature = signature;
 
-        CurrencyBar.Clear();
+        ChipList.Clear();
 
-        for (int i = 0; i < states.Count; i++) {
-            var    s      = states[i];
+        foreach (var s in states) {
             uint   id     = s.ItemId;
             bool   pinned = id == _widget.BarCurrencyId;
             string amount = s.Cap > 0 ? $"{s.Name} : {s.Count:N0} / {s.Cap:N0}" : $"{s.Name} : {s.Count:N0}";
             var chip = new Node {
                 ClassList  = ["cp-chip"],
-                Tooltip    = $"{amount}\n{Strings.T(pinned ? "Chip.Unpin" : "Chip.Pin")}",
+                Id         = $"cp-cur-{id}",
+                Tooltip    = $"{amount}\n{Strings.T(pinned ? "Chip.Unpin" : "Chip.Pin")}\n{Strings.T("Chip.Drag")}",
                 ChildNodes = [
                     new() { ClassList = ["cp-chip-icon"], Style = new() { IconId = s.IconId } },
                     new() {
@@ -223,43 +241,27 @@ public sealed class CurrencyPlusPopup : WidgetPopup
                 ],
             };
 
-            // En mode « Gérer », des flèches déplacent la monnaie dans la liste.
-            if (_managing) {
-                if (i > 0) chip.PrependChild(Arrow(FontAwesomeIcon.ChevronLeft, () => _widget.MoveTracked(id, -1)));
-                if (i < states.Count - 1) chip.AppendChild(Arrow(FontAwesomeIcon.ChevronRight, () => _widget.MoveTracked(id, 1)));
-            }
-
             chip.ToggleClass("selected", !_managing && id == _selected);
-            chip.OnClick      += _ => { if (!_managing) Select(id); };
+            chip.OnClick      += _ => Select(id);
             chip.OnRightClick += _ => _widget.SetBarCurrency(pinned ? 0 : id);
-            CurrencyBar.AppendChild(chip);
+            ChipList.AppendChild(chip);
         }
 
-        var manage = new Node {
-            ClassList = ["cp-chip", "manage"],
-            NodeValue = _managing ? Strings.T("Manage.Done") : Strings.T("Manage"),
-            Tooltip   = Strings.T("Manage.Tooltip"),
-        };
+        var manage = Node.QuerySelector(".cp-chip.manage")!;
+        manage.NodeValue = _managing ? Strings.T("Manage.Done") : Strings.T("Manage");
         manage.ToggleClass("selected", _managing);
-        manage.OnClick += _ => {
-            _managing = !_managing;
-            Invalidate();
-        };
-        CurrencyBar.AppendChild(manage);
     }
 
-    private Node Arrow(FontAwesomeIcon icon, System.Action move)
+    /// <summary>Après un glisser-déposer : l'ordre des puces devient l'ordre des monnaies suivies.</summary>
+    private void OnChipsSorted(Node list)
     {
-        var node = new Node {
-            ClassList = ["cp-arrow"],
-            NodeValue = icon.ToIconString(),
-            Tooltip   = Strings.T("Manage.Move"),
-        };
-        node.OnClick += _ => {
-            move();
-            _currencySignature = string.Empty;
-        };
-        return node;
+        List<uint> order = [];
+        foreach (var chip in list.ChildNodes.ToArray()) {
+            if (chip.Id is { } nodeId && nodeId.StartsWith("cp-cur-") && uint.TryParse(nodeId[7..], out uint id)) order.Add(id);
+        }
+
+        _widget.SetTrackedOrder(order);
+        _currencySignature = string.Empty;
     }
 
     // -------------------------------------------------- Sélecteur de monnaies
@@ -598,6 +600,7 @@ public sealed class CurrencyPlusPopup : WidgetPopup
         new("#cp-popup", new() { Flow = Flow.Vertical, Padding = new(8), Gap = 6 }),
 
         new(".cp-currencies", new() { Flow = Flow.Horizontal, Gap = 4, Size = new(ListWidth, 0) }),
+        new(".cp-chips", new() { Flow = Flow.Horizontal, Gap = 4 }),
         new(".cp-chip", new() {
             Flow         = Flow.Horizontal,
             Gap          = 4,
@@ -617,17 +620,6 @@ public sealed class CurrencyPlusPopup : WidgetPopup
             OutlineColor = new("Widget.PopupMenuTextOutline"),
             OutlineSize  = 1,
         }),
-        new(".cp-arrow", new() {
-            Font         = 2,
-            FontSize     = 10,
-            Size         = new(14, 20),
-            TextAlign    = Anchor.MiddleCenter,
-            Anchor       = Anchor.MiddleLeft,
-            Color        = new("Widget.PopupMenuTextMuted"),
-            OutlineColor = new("Widget.PopupMenuTextOutline"),
-            OutlineSize  = 1,
-        }),
-        new(".cp-arrow:hover", new() { Color = new("Widget.PopupMenuText") }),
         new(".cp-chip-icon", new() { Size = new(20, 20), Anchor = Anchor.MiddleLeft }),
         new(".cp-chip-text", CellText(0, Anchor.MiddleLeft)),
 

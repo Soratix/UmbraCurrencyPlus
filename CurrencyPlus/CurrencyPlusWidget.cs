@@ -104,15 +104,13 @@ public sealed class CurrencyPlusWidget(
         _nextRead = DateTime.MinValue;
     }
 
-    /// <summary>Déplace une monnaie suivie d'un cran (-1 : vers la gauche, +1 : vers la droite).</summary>
-    public void MoveTracked(uint itemId, int delta)
+    /// <summary>Nouvel ordre des monnaies suivies (après un glisser-déposer dans la popup).</summary>
+    public void SetTrackedOrder(IReadOnlyList<uint> order)
     {
-        var ids = TrackedIds();
-        int from = ids.IndexOf(itemId);
-        int to   = from + delta;
-        if (from < 0 || to < 0 || to >= ids.Count) return;
+        var current = TrackedIds();
+        List<uint> ids = [..order.Where(current.Contains).Distinct(), ..current.Where(id => !order.Contains(id))];
+        if (ids.SequenceEqual(current)) return;
 
-        (ids[from], ids[to]) = (ids[to], ids[from]);
         SetConfigValue("TrackedIds", string.Join(",", ids));
         _nextRead = DateTime.MinValue;
     }
